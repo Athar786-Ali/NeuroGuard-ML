@@ -1,3 +1,13 @@
+---
+title: NeuroGuard ML
+emoji: 🛡️
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # NeuroGuard ML: Meta-Learning Diagnostics & Transformer Failure Prediction Engine
 
 > A meta-learning system that predicts when a sentiment transformer is about to fail — before blind trust causes production damage.

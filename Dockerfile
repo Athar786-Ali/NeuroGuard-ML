@@ -2,18 +2,19 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install dependencies. requirements-dev.txt is needed here (not just
-# requirements.txt) because src/models/train_base_lr.py below needs the
-# `datasets` library to download SST-2 -- that's the tradeoff for not
-# committing tfidf.pkl/lr_model.pkl as binary files, which HuggingFace
-# Spaces rejects on a plain git push.
-COPY requirements.txt requirements-dev.txt ./
+# Install runtime dependencies + `datasets` (needed only during build to
+# fetch SST-2 for train_base_lr.py). Keeping jupyter/matplotlib/plotly/xgboost
+# out of the container shrinks the image and avoids build/version conflicts.
+COPY requirements.txt ./
 
-RUN pip install --no-cache-dir -r requirements-dev.txt \
+RUN pip install --no-cache-dir -r requirements.txt datasets \
     --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Copy the rest of the app
 COPY . .
+
+# Ensure artifacts/ exists (its contents are gitignored)
+RUN mkdir -p /app/artifacts
 
 # HuggingFace Spaces runs on port 7860
 ENV PORT=7860

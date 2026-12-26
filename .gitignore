@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .env
+.DS_Store
 
 artifacts/meta_model.pkl
 artifacts/meta_threshold.pkl

@@ -16,6 +16,7 @@ import os
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ARTIFACTS_DIR = os.path.join(PROJECT_ROOT, "artifacts")
+os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 DATA_PROCESSED_DIR = os.path.join(PROJECT_ROOT, "src", "data", "processed")
 
 TFIDF_PATH = os.path.join(ARTIFACTS_DIR, "tfidf.pkl")
