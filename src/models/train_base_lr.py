@@ -15,22 +15,36 @@ matching the original notebook's parameters exactly:
     meta-model itself, so it doesn't need the same calibration treatment)
 """
 
+import os
 import joblib
+import pandas as pd
 
-from datasets import load_dataset
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-from src.config import TFIDF_PATH, LR_MODEL_PATH
+from src.config import ARTIFACTS_DIR, BASE_DATASET_PATH, TFIDF_PATH, LR_MODEL_PATH
+
+os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 
 
-print("Loading SST-2 dataset...")
+def _load_training_data():
+    """Load SST-2 from Hugging Face Hub, falling back to local base_dataset.csv."""
+    try:
+        from datasets import load_dataset
 
-dataset = load_dataset("sst2")
+        print("Loading SST-2 dataset (nyu-mll/glue)...")
+        dataset = load_dataset("nyu-mll/glue", "sst2")
+        texts = [x["sentence"] for x in dataset["train"]]
+        labels = [x["label"] for x in dataset["train"]]
+        return texts, labels
+    except Exception as exc:  # noqa: BLE001
+        print(f"Hub SST-2 download failed ({exc}); falling back to {BASE_DATASET_PATH}...")
+        df = pd.read_csv(BASE_DATASET_PATH).dropna(subset=["text", "true_label"])
+        return df["text"].astype(str).tolist(), df["true_label"].astype(int).tolist()
 
-texts = [x["sentence"] for x in dataset["train"]]
-labels = [x["label"] for x in dataset["train"]]
+
+texts, labels = _load_training_data()
 
 X_train, X_val, y_train, y_val = train_test_split(
     texts, labels, test_size=0.2, random_state=42

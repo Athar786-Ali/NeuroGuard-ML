@@ -42,11 +42,18 @@ st.set_page_config(
 
 
 def _run_module(module_name: str) -> None:
-    subprocess.run(
+    proc = subprocess.run(
         [sys.executable, "-m", module_name],
         cwd=str(ROOT),
-        check=True,
+        capture_output=True,
+        text=True,
     )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        tail = "\n".join(detail.splitlines()[-25:])
+        raise RuntimeError(
+            f"`python -m {module_name}` failed (exit {proc.returncode}):\n\n{tail}"
+        )
 
 
 @st.cache_resource(show_spinner=False)
