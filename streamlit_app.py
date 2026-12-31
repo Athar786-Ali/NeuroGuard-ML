@@ -6,6 +6,8 @@ On a fresh container where gitignored `artifacts/*.pkl` files do not exist yet,
 this module trains the lightweight sklearn models once at startup before
 importing `src.predict`.
 """
+import hashlib
+import importlib
 import json
 import subprocess
 import sys
@@ -26,11 +28,11 @@ from src.config import (
 ROOT = Path(__file__).resolve().parent
 
 SAMPLE_INPUTS = [
-    ("Clear Positive", "This movie was genuinely brilliant and unforgettable."),
-    ("Clear Negative", "Terrible pacing, awful acting, complete waste of time."),
-    ("Hard Praise", "This movie is sick, unreal, and brutally honest!"),
-    ("Subtle Negation", "Not bad at all, I actually expected it to be much worse."),
-    ("Noisy / Sarcastic", "oh gr8 another boring sequel... totally lovd sleeping thru it"),
+    ("Positive", "This movie was genuinely brilliant and unforgettable."),
+    ("Negative", "Terrible pacing, awful acting, complete waste of time."),
+    ("Intensifier", "This movie is sick, unreal, and brutally honest!"),
+    ("Negation", "Not bad at all, I actually expected it to be much worse."),
+    ("Sarcastic", "oh gr8 another boring sequel... totally lovd sleeping thru it"),
 ]
 
 st.set_page_config(
@@ -89,9 +91,25 @@ def _meta_artifact_needs_retrain() -> bool:
     return False
 
 
+def _backend_code_fingerprint() -> str:
+    """Hash backend source files so hot-reloads on Streamlit Cloud never serve stale imports."""
+    hasher = hashlib.sha256()
+    for rel_path in (
+        "src/predict.py",
+        "src/models/bert_model.py",
+        "src/features/irony.py",
+        "src/features/intensifiers.py",
+    ):
+        p = ROOT / rel_path
+        if p.exists():
+            hasher.update(rel_path.encode("utf-8"))
+            hasher.update(p.read_bytes())
+    return hasher.hexdigest()[:16]
+
+
 @st.cache_resource(show_spinner=False)
-def load_engine():
-    """Ensure trained artifacts exist, then import the prediction pipeline."""
+def load_engine(code_fingerprint: str = ""):
+    """Ensure trained artifacts exist, then import/reload the prediction pipeline."""
     Path(ARTIFACTS_DIR).mkdir(parents=True, exist_ok=True)
 
     if not (Path(TFIDF_PATH).exists() and Path(LR_MODEL_PATH).exists()):
@@ -99,6 +117,18 @@ def load_engine():
 
     if _meta_artifact_needs_retrain():
         _run_module("src.models.meta_model")
+
+    # Reload modules when source fingerprint changes on hot-reload so updated
+    # fixes (e.g. truncation, signed VADER score, irony negation) take effect
+    # immediately without requiring a manual container reboot.
+    for mod_name in (
+        "src.features.irony",
+        "src.features.intensifiers",
+        "src.models.bert_model",
+        "src.predict",
+    ):
+        if mod_name in sys.modules:
+            importlib.reload(sys.modules[mod_name])
 
     from src.predict import predict_failure  # noqa: PLC0415
 
@@ -221,7 +251,7 @@ def main() -> None:
 
     with st.spinner("Loading models (first cold start may take ~1–2 minutes)…"):
         try:
-            predict_failure, metrics = load_engine()
+            predict_failure, metrics = load_engine(_backend_code_fingerprint())
         except Exception as exc:  # noqa: BLE001
             st.error(f"Could not initialize models: {exc}")
             st.stop()
