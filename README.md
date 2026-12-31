@@ -11,11 +11,11 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-CPU-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Transformers](https://img.shields.io/badge/HuggingFace-DistilBERT--SST2-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://huggingface.co/distilbert-base-uncased-finetuned-sst-2-english)
 
-![Precision](https://img.shields.io/badge/Precision-0.583%20(3.6%C3%97%20vs%20v1)-16A34A?style=flat-square)
-![Recall](https://img.shields.io/badge/Recall-0.568-2563EB?style=flat-square)
-![F1](https://img.shields.io/badge/F1%20Score-0.575-7C3AED?style=flat-square)
-![Threshold](https://img.shields.io/badge/Tuned%20Threshold-0.107-0F766E?style=flat-square)
-![Training Samples](https://img.shields.io/badge/Samples-18%2C125-475569?style=flat-square)
+![Precision](https://img.shields.io/badge/Clean%20Precision-0.551-16A34A?style=flat-square)
+![Recall](https://img.shields.io/badge/Clean%20Recall-0.442-2563EB?style=flat-square)
+![F1](https://img.shields.io/badge/Clean%20F1-0.490-7C3AED?style=flat-square)
+![PR-AUC](https://img.shields.io/badge/PR--AUC-0.465-0F766E?style=flat-square)
+![Threshold](https://img.shields.io/badge/Tuned%20Threshold-0.338-475569?style=flat-square)
 
 **[Try the Live App](https://neuroguard-ml.streamlit.app/)** · **[Architecture](#architecture)** · **[Results](#calibrated-random-forest-meta-model)** · **[Run Locally](#local-setup)** · **[Docker](#docker)**
 
@@ -66,14 +66,15 @@ flowchart TD
     T --> L[TF-IDF + Logistic Regression]
     T --> B[DistilBERT-SST2]
 
-    V --> F["Feature Assembly (11 Meta-Features)"]
+    V --> F["Feature Assembly (24 Canonical Meta-Features)"]
     L --> F
     B --> F
 
-    F --> M["Calibrated Random Forest (200 trees, depth 5)"]
-    M --> P["Failure Probability"]
-    P -->|"≥ 0.107"| W["⚠️ Transformer May Fail"]
-    P -->|"< 0.107"| R["✅ Prediction Appears Reliable"]
+    F --> M["Calibrated Random Forest (300 trees, depth 6, balanced)"]
+    M --> P["Est. Failure Probability"]
+    P -->|"≥ 0.675"| H["🚨 High Estimated Failure Risk"]
+    P -->|"0.338 – 0.675"| E["⚠️ Elevated Failure Risk"]
+    P -->|"< 0.338"| R["ℹ️ Low Estimated Failure Risk (not a guarantee)"]
 ```
 
 ### Data Flow
@@ -90,23 +91,20 @@ flowchart TD
 
 ---
 
-## Meta-Features (11 Total)
+## Meta-Features (24 Canonical Features)
 
-| # | Feature | Type |
-|---|---|---|
-| 1 | VADER prediction | binary |
-| 2 | VADER compound score | float |
-| 3 | LogReg prediction | binary |
-| 4 | LogReg confidence | float |
-| 5 | BERT prediction | binary |
-| 6 | BERT confidence | float |
-| 7 | BERT entropy | float |
-| 8 | VADER ↔ LogReg disagreement | binary |
-| 9 | LogReg ↔ BERT disagreement | binary |
-| 10 | VADER ↔ BERT disagreement | binary |
-| 11 | Negative-intensifier lexicon flag | binary |
+All features are computed by a single shared module (`src/features/meta_features.py`) used identically during training, evaluation, and live inference, with schema validation persisted in `artifacts/meta_features.json`.
 
-Cross-model disagreement and confidence calibration signals strongly correlate with impending transformer failures — especially around negation, sarcasm-adjacent phrasing, and negative-sounding intensifiers used as praise.
+| Group | Features |
+|---|---|
+| Base model predictions & scores | `vader_pred`, `vader_score` (signed), `vader_is_neutral`, `vader_abs_score`, `lr_pred`, `lr_confidence`, `bert_pred`, `bert_confidence` |
+| Calibrated uncertainty | `bert_entropy_bits` (true binary Shannon entropy in `[0, 1]`), `bert_logit_abs` (`\|log(p / (1 - p))\|`) |
+| Cross-model disagreement | `vader_lr_disagreement`, `lr_bert_disagreement`, `vader_bert_disagreement`, `vader_bert_dis_nonneutral`, `bert_lr_prob_gap`, `bert_vader_prob_gap`, `num_disagree_nonneutral`, `all_models_agree`, `lr_disagree_conf`, `vader_disagree_strength` |
+| Lightweight linguistic signals | `has_negative_intensifier` (19-word lexicon), `word_count`, `has_contrast`, `has_question` |
+
+> **Why `has_negation` is excluded:** In the legacy `base_dataset.csv`, 59% of failure labels came from random synthetic `"not"` insertions that flipped true sentiment without flipping `true_label`. Ablations showed adding `has_negation` inflated raw validation AP via a spurious shortcut while *lowering* non-`"not"` AP.
+
+Cross-model disagreement and confidence signals help flag likely transformer failures, but **model agreement does not guarantee correctness** on shared blind spots such as ironic sarcasm.
 
 ---
 
@@ -131,37 +129,62 @@ Cross-model disagreement and confidence calibration signals strongly correlate w
 
 ---
 
-## Calibrated Random Forest Meta-Model
+## Calibrated Random Forest Meta-Model (`v4-clean-calibrated-rf`)
 
-The meta-model is a **Calibrated Random Forest** (200 trees, `max_depth=5`, Platt/sigmoid scaling via 5-fold CV) with a **validation-tuned decision threshold of 0.107**.
+The meta-model is a **Calibrated Random Forest** (300 trees, `max_depth=6`, `min_samples_leaf=8`, `class_weight="balanced"`, Platt/sigmoid scaling via seeded 5-fold `StratifiedKFold`) with a **validation-tuned decision threshold of 0.3377**.
 
-### Model Iteration History
+### Clean-Label Audit Fix
 
-| Version | Approach | Precision | Recall | F1 |
-|---|---|---:|---:|---:|
-| v1 (baseline) | LogReg + `class_weight=balanced`, 5k samples | 0.16 | 0.87 | 0.27 |
-| v2 | Calibrated RandomForest, threshold tuning | 0.58 | 0.57 | 0.58 |
-| **v3 (current)** | **+ 18k samples, intensifier lexicon feature** | **0.583** | **0.568** | **0.575** |
+During auditing, we discovered that legacy `add_noise()` randomly inserted `"not"` into ~9% of SST-2 rows without flipping `true_label`, causing **59.2% (580/979)** of all `bert_failed=1` labels in `base_dataset.csv` to be corrupted negation artifacts. `v4-clean-calibrated-rf` fixes `add_noise()` for future rebuilds, deduplicates texts before splitting, and excludes corrupted SST-2 `"not"` rows from meta-model training (keeping all 125 curated hard examples and leaving `base_dataset.csv` intact for reproducibility).
 
-**Key result:** Precision improved from **0.16 → 0.583** (**3.6× gain**). v1 flagged ~20% of all inputs as failures when the true failure rate was ~4%, meaning 84% of its warnings were false alarms. v2/v3 sharply reduced false alarms while keeping useful failure recall.
+### Honest Before-vs-After Comparison (Same Untouched Held-Out Split)
+
+| Split / Metric | Legacy Baseline (`RF-5, 11f, full train`, `thr=0.1315`) | **v4 (`RF-6 bal, 24f, clean train`, `thr=0.3377`)** |
+|---|---:|---:|
+| **Clean Test (`n=3,190`, 86 fails, 2.70%)** | | |
+| PR-AUC (AP) | 0.4296 | **0.4653** |
+| ROC-AUC | 0.9352 | **0.9483** |
+| High-Conf (`>0.99`) Non-`"not"` ROC-AUC | 0.7906 | **0.8448** |
+| Brier Score (lower is better) | 0.0199 | **0.0187** |
+| Precision | 0.3897 | **0.5507** |
+| Recall | 0.6163 | 0.4419 |
+| F1 Score | 0.4775 | **0.4903** |
+| **Full Test (`n=3,623`, 196 fails incl. synth `"not"`)** | | |
+| PR-AUC (AP) | 0.4468 | 0.3792 |
+| ROC-AUC | 0.9178 | 0.8608 |
+| F1 Score | 0.4843 | 0.3368 |
+
+*On the clean held-out test set, confusion matrix is `TN=3,073, FP=31, FN=48, TP=38`. Drop on the full test split is expected because v4 no longer exploits corrupted synthetic `"not"` labels.*
 
 ### Metrics at a Glance
 
 | Metric | Value |
 |---|---|
-| Training samples | 18,125 |
-| Real BERT failures in training data | 979 (5.4%) |
+| Raw / deduplicated dataset rows | 18,125 / 18,113 |
 | Curated hard examples | 125 |
+| Clean meta-train rows / failures | 9,659 / 253 |
 | Negative-intensifier lexicon size | 19 words |
-| Test set size | 1,000 |
-| Test set precision | **0.583** |
-| Test set recall | **0.568** |
-| Test set F1 | **0.575** |
-| Decision threshold | **0.107** (validation-tuned) |
+| Clean held-out test set size | 3,190 (2.7% base failure rate) |
+| Clean test precision / recall / F1 | **0.551 / 0.442 / 0.490** |
+| Clean test PR-AUC / ROC-AUC / Brier | **0.465 / 0.948 / 0.0187** |
+| Decision threshold | **0.3377** (clean-validation tuned) |
 | Base model | DistilBERT-SST2 (66M params) |
-| Meta-model | Calibrated RandomForest (200 trees, depth 5) |
-| Meta-features | 11 |
-| Adversarial noise injection rate | 45% |
+| Meta-model | Calibrated RandomForest (300 trees, depth 6, balanced) |
+| Canonical meta-features | 24 (`src/features/meta_features.py`) |
+
+### Known Limitations
+
+- **Overconfident failures (`bert_confidence > 0.99`):** Recall is still low (0% above `0.99` on clean SST-2 test) because `base_dataset.csv` is built from SST-2 `train`, where DistilBERT fails only `0.11%` of the time above `0.999` confidence and contains zero ironic sarcasm examples.
+- **Sarcasm & shared blind spots:** When DistilBERT, LogReg, and VADER all misread sarcastic praise as positive, the meta-model outputs low estimated risk (now surfaced with explicit non-guarantee wording and diagnostic notes). Genuine sarcasm detection requires out-of-sample, human-labeled sarcasm/irony training data or an irony-aware text signal.
+
+### Verification & Evaluation Commands
+
+```bash
+python -m unittest discover -s tests -v    # 14 automated tests
+python -m src.evaluation.metrics           # full leakage-free report
+python -m src.evaluation.failure_cases     # TP / FN / FP inspection
+python -m src.evaluation.hard_eval_suite   # separate 38-case, 10-category suite
+```
 
 ---
 

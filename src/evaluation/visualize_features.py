@@ -1,72 +1,47 @@
-import pandas as pd
-import matplotlib.pyplot as plt
+"""
+Plots Random Forest meta-feature importances averaged across calibrated CV
+folds (fixes legacy `meta_model.coef_[0]` crash after switching from
+LogisticRegression to CalibratedClassifierCV(RandomForestClassifier)).
+"""
+
 import joblib
+import matplotlib.pyplot as plt
+import numpy as np
 
-from src.config import BASE_DATASET_PATH, META_MODEL_PATH
-
-
-# Load dataset
-df = pd.read_csv(BASE_DATASET_PATH)
-
-
-# Feature names
-feature_columns = [
-    "vader_pred",
-    "vader_score",
-    "lr_pred",
-    "lr_confidence",
-    "bert_pred",
-    "bert_confidence",
-    "bert_entropy",
-    "vader_lr_disagreement",
-    "lr_bert_disagreement",
-    "vader_bert_disagreement",
-    "has_negative_intensifier"
-]
+from src.config import META_MODEL_PATH
+from src.features.meta_features import FEATURE_COLUMNS
 
 
-# Load trained model
-meta_model = joblib.load(META_MODEL_PATH)
+def main():
+    meta_model = joblib.load(META_MODEL_PATH)
+
+    if hasattr(meta_model, "calibrated_classifiers_"):
+        importances = np.mean(
+            [
+                est.estimator.feature_importances_
+                for est in meta_model.calibrated_classifiers_
+            ],
+            axis=0,
+        )
+    elif hasattr(meta_model, "feature_importances_"):
+        importances = meta_model.feature_importances_
+    else:
+        raise TypeError(
+            f"Unsupported meta-model type for importance plot: {type(meta_model)}"
+        )
+
+    order = np.argsort(importances)
+    sorted_names = [FEATURE_COLUMNS[i] for i in order]
+    sorted_vals = importances[order]
+
+    plt.figure(figsize=(10, 7))
+    plt.barh(sorted_names, sorted_vals)
+    plt.xlabel("Mean Gini Importance (across calibrated CV folds)")
+    plt.ylabel("Feature")
+    plt.title("Meta-Feature Importance for Transformer Failure Prediction")
+    plt.tight_layout()
+    plt.show()
 
 
-# Extract coefficients
-coefficients = meta_model.coef_[0]
-
-
-# Create dataframe
-importance_df = pd.DataFrame({
-    "Feature": feature_columns,
-    "Coefficient": coefficients
-})
-
-
-# Absolute importance
-importance_df["Absolute"] = importance_df[
-    "Coefficient"
-].abs()
-
-
-# Sort
-importance_df = importance_df.sort_values(
-    by="Absolute",
-    ascending=True
-)
-
-
-# Plot
-plt.figure(figsize=(10, 6))
-
-plt.barh(
-    importance_df["Feature"],
-    importance_df["Absolute"]
-)
-
-plt.xlabel("Importance")
-
-plt.ylabel("Feature")
-
-plt.title("Meta-Feature Importance for Transformer Failure Prediction")
-
-plt.tight_layout()
-
-plt.show()
+if __name__ == "__main__":
+    main()

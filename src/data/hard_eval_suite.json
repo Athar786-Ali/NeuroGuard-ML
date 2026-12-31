@@ -1,0 +1,306 @@
+[
+  {
+    "id": "pos_01",
+    "category": "straightforward_positive",
+    "text": "The checkout process was fast, smooth, and completely hassle-free.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Clear positive customer experience."
+  },
+  {
+    "id": "pos_02",
+    "category": "straightforward_positive",
+    "text": "This documentary is thoughtfully directed and deeply moving from beginning to end.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Clear positive review."
+  },
+  {
+    "id": "pos_03",
+    "category": "straightforward_positive",
+    "text": "Customer support resolved my billing issue in five minutes and followed up politely.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Clear positive support feedback."
+  },
+  {
+    "id": "pos_04",
+    "category": "straightforward_positive",
+    "text": "Excellent sound quality and comfortable fit even after wearing these headphones all day.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Clear positive product review."
+  },
+  {
+    "id": "neg_01",
+    "category": "straightforward_negative",
+    "text": "The product broke on the very first day and customer service refused to help.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Clear negative product experience."
+  },
+  {
+    "id": "neg_02",
+    "category": "straightforward_negative",
+    "text": "Boring plot, lifeless dialogue, and an ending that makes zero sense.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Clear negative movie review."
+  },
+  {
+    "id": "neg_03",
+    "category": "straightforward_negative",
+    "text": "Shipping was delayed by three weeks and the package arrived badly damaged.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Clear negative delivery review."
+  },
+  {
+    "id": "neg_04",
+    "category": "straightforward_negative",
+    "text": "Completely overpriced and frustrating to configure from the start.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Clear negative usability review."
+  },
+  {
+    "id": "sarc_01",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "Oh wow, your customer support is absolutely amazing! I waited only 3 hours to get a reply. Truly the fastest service in the universe.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "User Test Case 1: ironic hyperbole praising a 3-hour delay."
+  },
+  {
+    "id": "sarc_02",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "I just love how your app crashes every time I try to make a payment. Such a wonderful user experience!",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "User Test Case 2: sarcastic praise of payment crashes."
+  },
+  {
+    "id": "sarc_03",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "Brilliant update! Now the battery dies in two hours instead of ten. Keep up the fantastic work.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Sarcastic praise of a battery regression."
+  },
+  {
+    "id": "sarc_04",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "What a masterpiece of engineering, the printer jams on every single page. Truly inspiring.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Ironic praise of a malfunctioning printer."
+  },
+  {
+    "id": "sarc_05",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "Oh great, another unexpected fee on my invoice. You really know how to make a customer feel valued.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Ironic reaction to hidden fees."
+  },
+  {
+    "id": "sarc_06",
+    "category": "sarcasm_positive_words_negative_meaning",
+    "text": "Ten out of ten experience if you enjoy listening to hold music for an entire afternoon.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Conditional sarcastic praise."
+  },
+  {
+    "id": "negat_01",
+    "category": "negation",
+    "text": "The meal was not terrible, actually better than most airport restaurants.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Litotes / negated negative meaning positive."
+  },
+  {
+    "id": "negat_02",
+    "category": "negation",
+    "text": "I can't say the new interface is intuitive at all.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Negated positive adjective."
+  },
+  {
+    "id": "negat_03",
+    "category": "negation",
+    "text": "Nobody could honestly call this sequel disappointing.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Double pragmatic negation yielding positive sentiment."
+  },
+  {
+    "id": "negat_04",
+    "category": "negation",
+    "text": "It wasn't cheap, yet I have zero regrets about buying it.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Negated cost caveat followed by negated regret."
+  },
+  {
+    "id": "int_01",
+    "category": "intensifiers",
+    "text": "That guitar solo was insanely awesome and ridiculously tight.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Negative-intensifier-as-praise with explicit positive anchors."
+  },
+  {
+    "id": "int_02",
+    "category": "intensifiers",
+    "text": "This new puzzle game is brutally addictive and painfully clever.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Two negative-intensifiers used positively."
+  },
+  {
+    "id": "int_03",
+    "category": "intensifiers",
+    "text": "That chorus is disgustingly catchy and wickedly fun to play live.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Negative-intensifier-as-praise."
+  },
+  {
+    "id": "int_04",
+    "category": "intensifiers",
+    "text": "The software is painfully slow and ridiculously unreliable under load.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Control case: same intensifier words used genuinely negatively."
+  },
+  {
+    "id": "mix_01",
+    "category": "mixed_sentiment",
+    "text": "The camera hardware is phenomenal, although the battery barely lasts until noon.",
+    "true_label": null,
+    "true_label_name": "ambiguous/mixed",
+    "notes": "Balanced positive and negative aspects."
+  },
+  {
+    "id": "mix_02",
+    "category": "mixed_sentiment",
+    "text": "Awesome premise and stylish cinematography, but the script completely falls apart halfway through.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Overall negative verdict after positive opening."
+  },
+  {
+    "id": "mix_03",
+    "category": "mixed_sentiment",
+    "text": "The setup instructions were clunky, yet once running it outperformed every competitor.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Overall positive verdict after negative opening."
+  },
+  {
+    "id": "mix_04",
+    "category": "mixed_sentiment",
+    "text": "Great coffee and friendly baristas, though the seating area is cramped and loud.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Mildly negative caveat on mostly positive review."
+  },
+  {
+    "id": "amb_01",
+    "category": "ambiguous",
+    "text": "The package arrived on Tuesday as scheduled.",
+    "true_label": null,
+    "true_label_name": "neutral/ambiguous",
+    "notes": "Factual statement without strong sentiment."
+  },
+  {
+    "id": "amb_02",
+    "category": "ambiguous",
+    "text": "It is definitely a film that exists and lasts ninety-five minutes.",
+    "true_label": null,
+    "true_label_name": "neutral/ambiguous",
+    "notes": "Dry, non-committal phrasing (often read mildly negative)."
+  },
+  {
+    "id": "amb_03",
+    "category": "ambiguous",
+    "text": "Some people will love the pacing and others will probably walk out early.",
+    "true_label": null,
+    "true_label_name": "neutral/ambiguous",
+    "notes": "Polarizing/balanced assessment."
+  },
+  {
+    "id": "corr_01",
+    "category": "correlated_all_agree_wrong_candidates",
+    "text": "I admire how consistently your delivery driver manages to leave my groceries in the rain.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Positive surface verbs ('admire', 'consistently') masking a complaint."
+  },
+  {
+    "id": "corr_02",
+    "category": "correlated_all_agree_wrong_candidates",
+    "text": "Wonderful, another meeting that could easily have been a two-sentence email.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Corporate irony starting with positive cue 'Wonderful'."
+  },
+  {
+    "id": "corr_03",
+    "category": "correlated_all_agree_wrong_candidates",
+    "text": "The movie did a remarkable job of curing my insomnia within twenty minutes.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Positive word 'remarkable' + idiomatic negative meaning."
+  },
+  {
+    "id": "dis_01",
+    "category": "single_model_disagreement_candidates",
+    "text": "This phone is sick, zero lag, and built like a tank.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Slang 'sick' and 'tank' often confuse lexicon/n-gram models."
+  },
+  {
+    "id": "dis_02",
+    "category": "single_model_disagreement_candidates",
+    "text": "I expected a complete disaster, and somehow it turned out genuinely charming.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Negative setup ('disaster') vs positive payoff ('charming')."
+  },
+  {
+    "id": "dis_03",
+    "category": "single_model_disagreement_candidates",
+    "text": "No crashes, no bugs, no wasted clicks—just clean reliable software.",
+    "true_label": 1,
+    "true_label_name": "positive",
+    "notes": "Multiple negative tokens ('no', 'crashes', 'bugs', 'wasted') with positive polarity."
+  },
+  {
+    "id": "conf_01",
+    "category": "confident_bert_wrong_candidates",
+    "text": "Sure, charging extra for features that used to be free is a huge win for users.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Confident-wrong candidate: ironic 'huge win'."
+  },
+  {
+    "id": "conf_02",
+    "category": "confident_bert_wrong_candidates",
+    "text": "If your goal was to make the simplest task take twelve clicks, congratulations on succeeding.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Confident-wrong candidate: ironic 'congratulations on succeeding'."
+  },
+  {
+    "id": "conf_03",
+    "category": "confident_bert_wrong_candidates",
+    "text": "I gave up halfway through the season, which probably says everything you need to know.",
+    "true_label": 0,
+    "true_label_name": "negative",
+    "notes": "Implicit negative judgment without overt negative sentiment words."
+  }
+]
