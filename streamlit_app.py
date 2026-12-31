@@ -173,7 +173,9 @@ def render_sidebar(metrics: dict | None) -> None:
         st.divider()
         st.caption(
             "Signals watched: cross-model disagreement, confidence entropy, "
-            "and negative-intensifier patterns."
+            "and negative-intensifier patterns. Companion caution layer also "
+            "flags praise-complaint sarcasm contrast and litotes phrasing "
+            "without altering meta-model metrics."
         )
 
 
@@ -236,11 +238,17 @@ def render_result(res: dict) -> None:
     st.subheader("Meta-Model Risk Signals")
     st.progress(min(max(prob, 0.0), 1.0), text=f"Failure probability: {prob:.1%} (threshold: {threshold:.1%})")
 
-    s1, s2, s3, s4 = st.columns(4)
+    s1, s2, s3, s4, s5 = st.columns(5)
     s1.metric("BERT Entropy", f"{res['bert_entropy']:.4f}")
     s2.metric("LR vs BERT", "Disagree" if not res["lr_agrees"] else "Agree")
     s3.metric("VADER vs BERT", "Disagree" if not res["vader_agrees"] else "Agree")
     s4.metric("Neg. Intensifier", "Yes" if res["has_negative_intensifier"] else "No")
+    cue_value = (
+        "Sarcasm"
+        if res.get("sarcasm_caution")
+        else ("Litotes" if res.get("litotes_caution") else "No")
+    )
+    s5.metric("Blind-Spot Cue", cue_value)
 
     with st.expander("Raw JSON Output"):
         st.json(res)
