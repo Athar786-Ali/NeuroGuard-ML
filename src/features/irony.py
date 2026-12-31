@@ -20,24 +20,29 @@ Note: This is a heuristic *risk indicator*, not a sarcasm classifier and not
 a replacement for adding labeled irony/sarcasm data to future dataset rebuilds.
 """
 
+import re
+
 POSITIVE_PRAISE_WORDS = frozenset({
     "amazing", "awesome", "best", "brilliant", "delightful", "excellent",
     "fantastic", "fastest", "favorite", "flawless", "genius", "great",
-    "incredible", "inspiring", "love", "loved", "masterpiece", "outstanding",
-    "perfect", "phenomenal", "remarkable", "stellar", "superb", "terrific",
-    "thrilled", "wonderful", "wow", "congratulations", "admire",
+    "happy", "incredible", "inspiring", "joy", "love", "loved",
+    "masterpiece", "outstanding", "perfect", "phenomenal", "pleasant",
+    "remarkable", "stellar", "superb", "terrific", "thanks", "thank",
+    "thrilled", "wonderful", "wow", "congratulations", "admire", "beats",
 })
 
 NEGATIVE_EVENT_WORDS = frozenset({
     "crash", "crashes", "crashed", "crashing", "broken", "breaks", "broke",
-    "bug", "bugs", "buggy", "error", "errors", "fail", "fails", "failed",
-    "failing", "failure", "freeze", "freezes", "frozen", "jam", "jams",
-    "jammed", "delay", "delayed", "delays", "waited", "waiting", "wait",
-    "hours", "slow", "slower", "refund", "scam", "fee", "fees", "overcharged",
-    "died", "dies", "dead", "stuck", "outage", "down", "lost", "missing",
-    "damaged", "worst", "terrible", "awful", "horrible", "trash", "garbage",
-    "junk", "useless", "waste", "disaster", "ruined", "nightmare", "painful",
-    "frustrating", "headache", "unusable", "defective", "expired",
+    "breaking", "bug", "bugs", "buggy", "error", "errors", "fail", "fails",
+    "failed", "failing", "failure", "freeze", "freezes", "frozen", "jam",
+    "jams", "jammed", "delay", "delayed", "delays", "waited", "waiting",
+    "wait", "hours", "slow", "slower", "refund", "scam", "fee", "fees",
+    "overcharged", "charging", "died", "dies", "dead", "stuck", "outage",
+    "down", "lost", "losing", "missing", "damaged", "smashed", "ruined",
+    "disconnected", "blank", "wrong", "twice", "worst", "terrible", "awful",
+    "horrible", "trash", "garbage", "junk", "useless", "waste", "disaster",
+    "nightmare", "painful", "frustrating", "headache", "unusable", "defective",
+    "expired",
 })
 
 _PUNCT = ".,!?\"'();:-"
@@ -47,6 +52,21 @@ _NEGATION_PREFIXES = frozenset({
     "wont", "won't", "cant", "can't", "isnt", "isn't",
     "arent", "aren't", "wasnt", "wasn't", "werent", "weren't",
 })
+
+_PHRASE_IRONY_RE = re.compile(
+    r"\b(?:charging\s+(?:extra|twice)|wrong\s+(?:size|item|order)|"
+    r"took\s+(?:\d+|ten|several|many)\s+(?:days|hours|weeks)|"
+    r"logs?\s+me\s+out|staring\s+at\s+a\s+blank|nothing\s+beats)\b",
+    re.IGNORECASE,
+)
+
+# General litotes pattern: negated negative adjective (e.g. "not bad", "never dull").
+_LITOTES_RE = re.compile(
+    r"\b(?:not|never|hardly|isn't|isnt|wasn't|wasnt|aren't|arent|weren't|werent)\s+"
+    r"(?:a\s+|the\s+|so\s+|too\s+|that\s+|very\s+)?"
+    r"(bad|terrible|awful|horrible|boring|dull|worst|disappointing|ugly|weak|stupid|unwatchable|disaster|painful|predictable)\b",
+    re.IGNORECASE,
+)
 
 
 def _is_negated(tokens, idx):
@@ -61,9 +81,10 @@ def find_irony_contrast_cues(text):
     Skips negative-event terms that are directly negated (e.g. "zero wait",
     "no crashes", "without delay") to avoid false alarms on genuine praise.
     """
+    raw_text = str(text or "")
     tokens = [
         word.lower().strip(_PUNCT)
-        for word in str(text or "").split()
+        for word in raw_text.split()
         if word.strip()
     ]
     praise = sorted({tok for tok in tokens if tok in POSITIVE_PRAISE_WORDS})
@@ -72,7 +93,16 @@ def find_irony_contrast_cues(text):
         for idx, tok in enumerate(tokens)
         if tok in NEGATIVE_EVENT_WORDS and not _is_negated(tokens, idx)
     })
+    match = _PHRASE_IRONY_RE.search(raw_text)
+    if match and match.group(0).lower() not in negative:
+        negative.append(match.group(0).lower())
     return praise, negative
+
+
+def find_litotes_phrase(text):
+    """Return the matched negated-negative phrase if present, else None."""
+    match = _LITOTES_RE.search(str(text or ""))
+    return match.group(0) if match else None
 
 
 def has_irony_contrast(text):

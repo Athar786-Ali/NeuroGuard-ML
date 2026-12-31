@@ -6,7 +6,7 @@ from src.models.lr_model import get_lr_prediction
 from src.models.bert_model import get_bert_prediction
 from src.config import META_MODEL_PATH, META_THRESHOLD_PATH
 from src.features.intensifiers import has_negative_intensifier
-from src.features.irony import find_irony_contrast_cues
+from src.features.irony import find_irony_contrast_cues, find_litotes_phrase
 
 
 # Load trained meta-model
@@ -48,10 +48,11 @@ def predict_failure(text):
     negative_intensifier = has_negative_intensifier(text)
     praise_cues, negative_cues = find_irony_contrast_cues(text)
     irony_contrast = bool(praise_cues and negative_cues)
-    # Only raise the sarcasm-risk caution note when the primary transformer
-    # predicts POSITIVE despite explicit negative-event/failure cues alongside
-    # praise words (the classic overconfident sarcasm blind spot).
+    litotes_phrase = find_litotes_phrase(text)
+    # Surface general blind-spot cautions without altering the meta-model's
+    # calibrated 11-feature failure probability, threshold, or metrics.
     sarcasm_caution = bool(irony_contrast and bert_pred == 1)
+    litotes_caution = bool(litotes_phrase and bert_pred == 0)
     caution_reason = None
     if sarcasm_caution:
         caution_reason = (
@@ -62,6 +63,12 @@ def predict_failure(text):
         )
         if lr_bert_disagreement:
             caution_reason += " TF-IDF + LogReg also disagrees with DistilBERT."
+    elif litotes_caution:
+        caution_reason = (
+            f"Possible litotes / negated-negative phrasing ('{litotes_phrase}'): "
+            "DistilBERT and lexicon models can misread phrases like 'not bad' or "
+            "'never dull' as NEGATIVE even when the intended meaning is positive."
+        )
 
 
     features = pd.DataFrame([{
@@ -152,6 +159,8 @@ def predict_failure(text):
     "has_irony_contrast": irony_contrast,
 
     "sarcasm_caution": sarcasm_caution,
+
+    "litotes_caution": litotes_caution,
 
     "caution_reason": caution_reason,
 

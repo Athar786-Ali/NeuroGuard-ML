@@ -182,25 +182,29 @@ def render_result(res: dict) -> None:
     prob = res["failure_probability"]
     threshold = res["failure_threshold"]
 
+    has_caution = bool(
+        (res.get("sarcasm_caution") or res.get("litotes_caution"))
+        and res.get("caution_reason")
+    )
+
     if is_risk:
         st.error(
             f"**⚠️ {res['warning']}** — "
             f"Failure probability **{prob:.1%}** meets/exceeds tuned threshold "
             f"**{threshold:.1%}**."
         )
+    elif has_caution:
+        st.warning(
+            f"**⚠️ Blind-Spot Caution (Heuristic Signal)** — "
+            f"Meta-model probability **{prob:.1%}** is below threshold **{threshold:.1%}**, "
+            f"so do NOT treat this as guaranteed reliable. {res['caution_reason']} "
+            "*(The original meta-model probability and threshold are unchanged.)*"
+        )
     else:
         st.success(
             f"**✅ {res['warning']}** — "
             f"Failure probability **{prob:.1%}** is below tuned threshold "
             f"**{threshold:.1%}**."
-        )
-
-    if res.get("sarcasm_caution") and res.get("caution_reason"):
-        st.warning(
-            f"**⚠️ Additional Caution (Heuristic Signal):** {res['caution_reason']} "
-            "*(The meta-model probability above is unchanged; SST-2 training data "
-            "contains almost no ironic sarcasm examples, so high transformer "
-            "confidence can mask these errors.)*"
         )
 
     st.subheader("Base Model Votes")
