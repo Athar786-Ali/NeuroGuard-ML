@@ -56,6 +56,39 @@ def _run_module(module_name: str) -> None:
         )
 
 
+EXPECTED_META_FEATURES = 11
+
+
+def _meta_artifact_needs_retrain() -> bool:
+    """Return True if meta-model artifacts are missing or from a different schema."""
+    if not (
+        Path(META_MODEL_PATH).exists()
+        and Path(META_THRESHOLD_PATH).exists()
+        and Path(METRICS_PATH).exists()
+    ):
+        return True
+
+    try:
+        import joblib  # noqa: PLC0415
+
+        model = joblib.load(META_MODEL_PATH)
+        n_features = getattr(model, "n_features_in_", None)
+        if n_features is None and getattr(model, "calibrated_classifiers_", None):
+            n_features = getattr(
+                model.calibrated_classifiers_[0].estimator, "n_features_in_", None
+            )
+        if n_features is not None and int(n_features) != EXPECTED_META_FEATURES:
+            return True
+
+        metrics = json.loads(Path(METRICS_PATH).read_text(encoding="utf-8"))
+        if metrics.get("model_version") is not None:
+            return True
+    except Exception:  # noqa: BLE001
+        return True
+
+    return False
+
+
 @st.cache_resource(show_spinner=False)
 def load_engine():
     """Ensure trained artifacts exist, then import the prediction pipeline."""
@@ -64,11 +97,7 @@ def load_engine():
     if not (Path(TFIDF_PATH).exists() and Path(LR_MODEL_PATH).exists()):
         _run_module("src.models.train_base_lr")
 
-    if not (
-        Path(META_MODEL_PATH).exists()
-        and Path(META_THRESHOLD_PATH).exists()
-        and Path(METRICS_PATH).exists()
-    ):
+    if _meta_artifact_needs_retrain():
         _run_module("src.models.meta_model")
 
     from src.predict import predict_failure  # noqa: PLC0415
