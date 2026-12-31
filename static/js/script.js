@@ -134,9 +134,7 @@ function renderResult(data) {
   const text = $('verdict-text');
   const sub = $('verdict-sub');
 
-  const isHigh = data.risk_tier === 'high';
-  const isElevated = data.risk_tier === 'elevated' || data.is_failure_risk;
-  if (isHigh || isElevated) {
+  if (data.is_failure_risk) {
     banner.className = 'verdict-banner warn';
     dot.className = 'dot warn';
     text.className = 'verdict-text warn';
@@ -146,8 +144,7 @@ function renderResult(data) {
     text.className = 'verdict-text';
   }
   text.textContent = data.warning;
-  const noteSuffix = data.all_models_agree ? ' · models agree (not a guarantee)' : '';
-  sub.textContent = `est. failure probability ${data.failure_probability.toFixed(3)} · threshold ${data.failure_threshold.toFixed(3)}${noteSuffix}`;
+  sub.textContent = `failure probability ${data.failure_probability.toFixed(3)} · threshold ${data.failure_threshold.toFixed(3)}`;
 
   // Gauge
   const gaugeFill = $('gauge-fill');
@@ -172,10 +169,8 @@ function renderResult(data) {
   $('ev-bert').className = 'v ' + (data.bert_label === 'positive' ? 'pos' : 'neg');
   setBar('bar-bert', bertConf, data.bert_label === 'positive');
 
-  $('ev-vader').textContent = data.vader_is_neutral
-    ? 'neutral (0.00)'
-    : (data.vader_agrees ? `agrees · ${data.vader_label} (${data.vader_score >= 0 ? '+' : ''}${data.vader_score.toFixed(2)})` : `disagrees · ${data.vader_label} (${data.vader_score >= 0 ? '+' : ''}${data.vader_score.toFixed(2)})`);
-  $('ev-vader').className = 'v ' + (data.vader_is_neutral ? '' : (data.vader_label === 'positive' ? 'pos' : 'neg'));
+  $('ev-vader').textContent = data.vader_agrees ? `agrees · ${data.vader_label}` : `disagrees · ${data.vader_label}`;
+  $('ev-vader').className = 'v ' + (data.vader_label === 'positive' ? 'pos' : 'neg');
   setBar('bar-vader', vaderConf, data.vader_label === 'positive');
 
   $('ev-lr').textContent = data.lr_agrees ? `agrees · ${data.lr_label}` : `disagrees · ${data.lr_label}`;

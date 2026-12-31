@@ -1,102 +1,152 @@
-"""
-Builds the meta-learning dataset from SST-2 + curated hard examples.
+from src.models.vader_model import get_vader_prediction
+from src.models.lr_model import get_lr_prediction
+from src.models.bert_model import get_bert_prediction
 
-Audit fixes:
-  - Uses `nyu-mll/glue` ("sst2") `validation` split by default for
-    out-of-sample base-model predictions (the legacy script sampled SST-2
-    `train`, which both DistilBERT-SST2 and TF-IDF+LogReg were trained on).
-    Supports `SST2_SPLIT=train` via environment variable if desired for
-    large-scale rebuilds, while warning about base-model overlap.
-  - Uses `add_noise(x)` which now applies label-preserving perturbations
-    only (no random `"not"` insertions that corrupt `true_label`).
-  - Records a `source` column (`sst2` vs `curated`).
-  - Uses `extract_meta_features()` from `src/features/meta_features.py` so
-    dataset generation and live inference share the exact same formulas.
-"""
-
-import os
-import random
-
-import pandas as pd
-from datasets import load_dataset
-
+from src.features.noise import add_noise
+from src.features.intensifiers import has_negative_intensifier
 from src.config import BASE_DATASET_PATH
 from src.data.curated_hard_examples import CURATED_HARD_EXAMPLES
-from src.features.meta_features import extract_meta_features
-from src.features.noise import add_noise
-from src.models.bert_model import get_bert_prediction
-from src.models.lr_model import get_lr_prediction
-from src.models.vader_model import get_vader_prediction
+
+from datasets import load_dataset
+import pandas as pd
+import random
 
 
-def build_dataset(sample_size=18000, noise_rate=0.45, seed=42):
-    split_name = os.environ.get("SST2_SPLIT", "train")
-    dataset = load_dataset("nyu-mll/glue", "sst2")
-    split_data = dataset[split_name]
-
-    if split_name == "train":
-        print(
-            "WARNING: SST-2 'train' overlaps with DistilBERT-SST2 and "
-            "train_base_lr.py training data. For truly out-of-sample base "
-            "model failure statistics, evaluate on held-out / external data."
-        )
-
-    df = pd.DataFrame(split_data).rename(
-        columns={"sentence": "text", "label": "true_label"}
-    )[["text", "true_label"]]
-
-    if len(df) > sample_size:
-        df = df.sample(sample_size, random_state=seed)
-
-    df = df.drop_duplicates(subset=["text"]).reset_index(drop=True)
-
-    random.seed(seed)
-    df["text"] = df["text"].apply(
-        lambda x: add_noise(x) if random.random() < noise_rate else x
-    )
-    df["source"] = "sst2"
-
-    # Blend in curated hard examples untouched by synthetic noise.
-    curated_df = pd.DataFrame(
-        CURATED_HARD_EXAMPLES, columns=["text", "true_label"]
-    )
-    curated_df["source"] = "curated"
-
-    df = pd.concat([df, curated_df], ignore_index=True)
-
-    records = []
-    for row in df.itertuples(index=False):
-        text = row.text
-        true_label = int(row.true_label)
-        vader_pred, vader_score = get_vader_prediction(text)
-        lr_pred, lr_confidence = get_lr_prediction(text)
-        bert_pred, bert_confidence, bert_entropy = get_bert_prediction(text)
-
-        feats = extract_meta_features(
-            text=text,
-            vader_pred=vader_pred,
-            vader_score=vader_score,
-            lr_pred=lr_pred,
-            lr_confidence=lr_confidence,
-            bert_pred=bert_pred,
-            bert_confidence=bert_confidence,
-        )
-
-        rec = {
-            "text": text,
-            "true_label": true_label,
-            "source": row.source,
-            "bert_entropy": bert_entropy,
-            **feats,
-            "bert_failed": int(bert_pred != true_label),
-        }
-        records.append(rec)
-
-    out_df = pd.DataFrame(records)
-    out_df.to_csv(BASE_DATASET_PATH, index=False)
-    print(f"Saved {len(out_df)} rows to {BASE_DATASET_PATH}")
-    print(out_df.head())
+# Load SST-2 dataset
+dataset = load_dataset("sst2")
 
 
-if __name__ == "__main__":
-    build_dataset()
+# Take training split
+train_data = dataset["train"]
+
+
+# Convert to pandas dataframe
+df = pd.DataFrame(train_data)
+
+
+# Rename columns
+df = df.rename(columns={
+    "sentence": "text",
+    "label": "true_label"
+})
+
+
+# Keep only needed columns
+df = df[["text", "true_label"]]
+
+
+# Take sample. Scaled up from the original 5,000 -- SST-2's train split
+# has ~67,300 rows, so this still uses well under a third of what's
+# available. At the same ~3.7% BERT failure rate as before, 18,000
+# samples yields roughly 650-700 real failure examples instead of ~190,
+# giving the meta-model meaningfully more signal to learn from.
+df = df.sample(18000, random_state=42)
+
+
+# ---------------- Add Noise (SST-2 sample only) ----------------
+
+random.seed(42)
+
+# Noise rate increased from the original 0.3 (30%) to 0.45 (45%) --
+# more perturbed examples means more opportunities for BERT to actually
+# fail, giving the meta-model more real failure signal per sample
+# instead of being dominated by easy, unperturbed text.
+df["text"] = df["text"].apply(
+    lambda x: add_noise(x) if random.random() < 0.45 else x
+)
+
+
+# ---------------- Blend in curated hard examples ----------------
+#
+# These are added AFTER noise injection and are never themselves
+# perturbed by add_noise() -- they're deliberately natural, clean
+# language (negation, sarcasm-adjacent intensifiers, mixed sentiment)
+# meant to plug a real gap found by inspecting the original dataset:
+# almost all of its "failure" examples were synthetic negation-insertion
+# artifacts (grammatically broken phrases like "the not closest thing"),
+# not natural hard cases. See src/data/curated_hard_examples.py for the
+# full rationale.
+
+curated_df = pd.DataFrame(
+    CURATED_HARD_EXAMPLES, columns=["text", "true_label"]
+)
+
+df = pd.concat([df, curated_df], ignore_index=True)
+
+
+# ---------------- VADER ----------------
+
+vader_outputs = df["text"].apply(get_vader_prediction)
+
+df["vader_pred"] = vader_outputs.apply(lambda x: x[0])
+
+df["vader_score"] = vader_outputs.apply(lambda x: x[1])
+
+
+# ---------------- Logistic Regression ----------------
+
+lr_outputs = df["text"].apply(get_lr_prediction)
+
+df["lr_pred"] = lr_outputs.apply(lambda x: x[0])
+
+df["lr_confidence"] = lr_outputs.apply(lambda x: x[1])
+
+
+# ---------------- DistilBERT ----------------
+
+bert_outputs = df["text"].apply(get_bert_prediction)
+
+df["bert_pred"] = bert_outputs.apply(lambda x: x[0])
+
+df["bert_confidence"] = bert_outputs.apply(lambda x: x[1])
+
+df["bert_entropy"] = bert_outputs.apply(lambda x: x[2])
+
+
+# ---------------- Disagreement Features ----------------
+
+df["vader_lr_disagreement"] = (
+    df["vader_pred"] != df["lr_pred"]
+).astype(int)
+
+df["lr_bert_disagreement"] = (
+    df["lr_pred"] != df["bert_pred"]
+).astype(int)
+
+df["vader_bert_disagreement"] = (
+    df["vader_pred"] != df["bert_pred"]
+).astype(int)
+
+
+# ---------------- Negative-Intensifier Feature ----------------
+#
+# Flags phrasing like "disgustingly good" or "stupidly entertaining" --
+# see src/features/intensifiers.py for the full rationale. Computed
+# here at dataset-build time so the meta-model trains on it, and must
+# also be computed identically in src/predict.py at serving time, or
+# the live predictions would be working off a feature the model never
+# actually learned from.
+
+df["has_negative_intensifier"] = df["text"].apply(
+    has_negative_intensifier
+)
+
+
+# ---------------- Failure Label ----------------
+
+df["bert_failed"] = (
+    df["bert_pred"] != df["true_label"]
+).astype(int)
+
+
+# Save processed dataset
+df.to_csv(
+    BASE_DATASET_PATH,
+    index=False
+)
+
+
+# Preview dataframe
+print(df.head())
+
+print("\nDataset saved successfully.")

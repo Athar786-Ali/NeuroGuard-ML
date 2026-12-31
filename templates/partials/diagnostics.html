@@ -72,26 +72,25 @@
   <div class="section-label">&gt; training data</div>
   <div class="metrics-grid metrics-grid-wide">
     <div class="metric-cell">
-      <div class="metric-val">{{ metrics.dataset_stats.deduplicated_rows if metrics and metrics.dataset_stats else 'N/A' }}</div>
-      <div class="metric-label">unique dataset rows</div>
+      <div class="metric-val">18,125</div>
+      <div class="metric-label">training samples</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-val">{{ metrics.dataset_stats.meta_train_rows if metrics and metrics.dataset_stats else 'N/A' }}</div>
-      <div class="metric-label">clean meta-train rows</div>
+      <div class="metric-val">979</div>
+      <div class="metric-label">real bert failures</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-val">{{ metrics.dataset_stats.curated_rows if metrics and metrics.dataset_stats else 'N/A' }}</div>
+      <div class="metric-val">125</div>
       <div class="metric-label">curated hard examples</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-val">{{ metrics.feature_count if metrics and metrics.feature_count else 'N/A' }}</div>
-      <div class="metric-label">canonical meta-features</div>
+      <div class="metric-val">19</div>
+      <div class="metric-label">lexicon intensifier words</div>
     </div>
   </div>
   <p class="body-text" style="margin-top: 16px;">
-    Meta-features are computed by a single shared module (<code>src/features/meta_features.py</code>)
-    at both training and inference time. Legacy SST-2 training rows containing synthetic
-    <code>"not"</code> insertions are excluded from meta-model training because they flipped true
-    sentiment without flipping labels.
+    Built from the SST-2 sentiment dataset with 45% adversarial noise injection (typos,
+    casing, punctuation), blended with hand-written negation and sarcasm-adjacent examples
+    targeting patterns the base sampling under-represented.
   </p>
 </div>

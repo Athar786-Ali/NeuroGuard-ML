@@ -23,10 +23,6 @@ TFIDF_PATH = os.path.join(ARTIFACTS_DIR, "tfidf.pkl")
 LR_MODEL_PATH = os.path.join(ARTIFACTS_DIR, "lr_model.pkl")
 META_MODEL_PATH = os.path.join(ARTIFACTS_DIR, "meta_model.pkl")
 META_THRESHOLD_PATH = os.path.join(ARTIFACTS_DIR, "meta_threshold.pkl")
-META_FEATURES_PATH = os.path.join(ARTIFACTS_DIR, "meta_features.json")
 METRICS_PATH = os.path.join(ARTIFACTS_DIR, "metrics.json")
 
 BASE_DATASET_PATH = os.path.join(DATA_PROCESSED_DIR, "base_dataset.csv")
-EVAL_SUITE_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "data", "hard_eval_suite.json"
-)

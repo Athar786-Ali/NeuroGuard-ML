@@ -1,46 +1,72 @@
-"""
-Plots the confusion matrix on the exact untouched clean held-out test set
-using the validation-tuned threshold (fixes legacy hardcoded Windows path,
-different train/test split leakage, and default 0.5 threshold).
-"""
-
+import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
-import numpy as np
-from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
 
-from src.config import BASE_DATASET_PATH, META_MODEL_PATH, META_THRESHOLD_PATH
-from src.models.meta_model import (
-    build_feature_matrices,
-    load_deduplicated_rows,
-    make_splits,
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+
+
+# Load dataset
+df = pd.read_csv(
+    "C:\\Users\\chiya\\Documents\\meta-model-failure-prediction\\src\\data\\processed\\base_dataset.csv"
 )
 
 
-def main():
-    rows, _ = load_deduplicated_rows(BASE_DATASET_PATH)
-    _, _, idx_test, y = make_splits(rows)
-    X_new, _ = build_feature_matrices(rows)
-
-    is_curated = np.array([r["_source"] == "curated" for r in rows], dtype=bool)
-    has_not = np.array([r["_has_not"] == 1 for r in rows], dtype=bool)
-    idx_test_clean = idx_test[((~has_not) | is_curated)[idx_test]]
-
-    meta_model = joblib.load(META_MODEL_PATH)
-    threshold = float(joblib.load(META_THRESHOLD_PATH))
-
-    probs = meta_model.predict_proba(X_new[idx_test_clean])[:, 1]
-    y_pred = (probs >= threshold).astype(int)
-    cm = confusion_matrix(y[idx_test_clean], y_pred, labels=[0, 1])
-
-    disp = ConfusionMatrixDisplay(
-        confusion_matrix=cm, display_labels=["No Failure", "Failure"]
-    )
-    disp.plot()
-    plt.title(f"Meta-Model Confusion Matrix (Clean Test, thr={threshold:.3f})")
-    plt.tight_layout()
-    plt.show()
+# Features
+feature_columns = [
+    "vader_pred",
+    "vader_score",
+    "lr_pred",
+    "lr_confidence",
+    "bert_pred",
+    "bert_confidence",
+    "bert_entropy",
+    "vader_lr_disagreement",
+    "lr_bert_disagreement",
+    "vader_bert_disagreement",
+    "has_negative_intensifier"
+]
 
 
-if __name__ == "__main__":
-    main()
+X = df[feature_columns]
+
+
+# Target
+y = df["bert_failed"]
+
+
+# Split
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+# Load trained model
+meta_model = joblib.load(
+    "artifacts/meta_model.pkl"
+)
+
+
+# Predictions
+y_pred = meta_model.predict(X_test)
+
+
+# Confusion matrix
+cm = confusion_matrix(y_test, y_pred)
+
+
+# Plot
+disp = ConfusionMatrixDisplay(
+    confusion_matrix=cm
+)
+
+disp.plot()
+
+plt.title(
+    "Meta-Model Confusion Matrix"
+)
+
+plt.show()
