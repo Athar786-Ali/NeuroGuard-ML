@@ -12,8 +12,8 @@ import pandas as pd
 import random
 
 
-# Load SST-2 dataset
-dataset = load_dataset("sst2")
+# Load SST-2 dataset (matches train_base_lr.py)
+dataset = load_dataset("nyu-mll/glue", "sst2")
 
 
 # Take training split

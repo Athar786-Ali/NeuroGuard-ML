@@ -25,25 +25,34 @@ feature_columns = [
 ]
 
 
+import numpy as np
+
 # Load trained model
 meta_model = joblib.load(META_MODEL_PATH)
 
 
-# Extract coefficients
-coefficients = meta_model.coef_[0]
+# Extract feature importances (supports CalibratedClassifierCV(RandomForest))
+if hasattr(meta_model, "calibrated_classifiers_"):
+    importances = np.mean(
+        [
+            est.estimator.feature_importances_
+            for est in meta_model.calibrated_classifiers_
+        ],
+        axis=0,
+    )
+elif hasattr(meta_model, "feature_importances_"):
+    importances = meta_model.feature_importances_
+elif hasattr(meta_model, "coef_"):
+    importances = np.abs(meta_model.coef_[0])
+else:
+    raise TypeError(f"Unsupported meta-model type: {type(meta_model)}")
 
 
 # Create dataframe
 importance_df = pd.DataFrame({
     "Feature": feature_columns,
-    "Coefficient": coefficients
+    "Absolute": importances
 })
-
-
-# Absolute importance
-importance_df["Absolute"] = importance_df[
-    "Coefficient"
-].abs()
 
 
 # Sort

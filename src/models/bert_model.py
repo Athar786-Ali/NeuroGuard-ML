@@ -15,7 +15,7 @@ print("DistilBERT model loaded.")
 
 def get_bert_prediction(text):
 
-    result = classifier(text)[0]
+    result = classifier(text, truncation=True, max_length=512)[0]
 
     label = result["label"]
 

@@ -117,6 +117,11 @@ def predict_failure(text):
     ),
 
     "vader_score": round(
+        float(vader_score),
+        4
+    ),
+
+    "vader_abs_score": round(
         float(abs(vader_score)),
         4
     ),

@@ -41,17 +41,37 @@ NEGATIVE_EVENT_WORDS = frozenset({
 })
 
 _PUNCT = ".,!?\"'();:-"
+_NEGATION_PREFIXES = frozenset({
+    "no", "zero", "not", "without", "never", "none", "neither", "nor",
+    "didnt", "didn't", "doesnt", "doesn't", "dont", "don't",
+    "wont", "won't", "cant", "can't", "isnt", "isn't",
+    "arent", "aren't", "wasnt", "wasn't", "werent", "weren't",
+})
+
+
+def _is_negated(tokens, idx):
+    """Return True if token at idx is directly negated within 2 prior tokens."""
+    start = max(0, idx - 2)
+    return any(tok in _NEGATION_PREFIXES for tok in tokens[start:idx])
 
 
 def find_irony_contrast_cues(text):
-    """Return sorted matched (praise_words, negative_event_words) lists."""
-    tokens = {
+    """Return sorted matched (praise_words, negative_event_words) lists.
+
+    Skips negative-event terms that are directly negated (e.g. "zero wait",
+    "no crashes", "without delay") to avoid false alarms on genuine praise.
+    """
+    tokens = [
         word.lower().strip(_PUNCT)
         for word in str(text or "").split()
         if word.strip()
-    }
-    praise = sorted(tokens & POSITIVE_PRAISE_WORDS)
-    negative = sorted(tokens & NEGATIVE_EVENT_WORDS)
+    ]
+    praise = sorted({tok for tok in tokens if tok in POSITIVE_PRAISE_WORDS})
+    negative = sorted({
+        tok
+        for idx, tok in enumerate(tokens)
+        if tok in NEGATIVE_EVENT_WORDS and not _is_negated(tokens, idx)
+    })
     return praise, negative
 
 

@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 SAMPLE_INPUTS = [
     ("Clear Positive", "This movie was genuinely brilliant and unforgettable."),
     ("Clear Negative", "Terrible pacing, awful acting, complete waste of time."),
-    ("Hard Praise (Intensifier)", "This movie is sick, unreal, and brutally honest!"),
+    ("Hard Praise", "This movie is sick, unreal, and brutally honest!"),
     ("Subtle Negation", "Not bad at all, I actually expected it to be much worse."),
     ("Noisy / Sarcastic", "oh gr8 another boring sequel... totally lovd sleeping thru it"),
 ]
@@ -195,7 +195,7 @@ def render_result(res: dict) -> None:
         st.metric(
             "VADER Lexicon",
             res["vader_label"].upper(),
-            delta=f"{agree_vader} · |score| {res['vader_score']:.2f}",
+            delta=f"{agree_vader} · score {res['vader_score']:+.2f}",
             delta_color="normal" if res["vader_agrees"] else "inverse",
         )
 
@@ -260,10 +260,49 @@ def main() -> None:
     if metrics and metrics.get("pr_curve"):
         with st.expander("Model Diagnostics & Precision-Recall Curve"):
             pr_df = pd.DataFrame(metrics["pr_curve"]).sort_values("recall")
-            st.line_chart(pr_df.set_index("recall")["precision"])
+            try:
+                import altair as alt  # noqa: PLC0415
+
+                curve = (
+                    alt.Chart(pr_df)
+                    .mark_line(color="#3B82F6", strokeWidth=2)
+                    .encode(
+                        x=alt.X("recall:Q", title="Recall", scale=alt.Scale(domain=[0, 1])),
+                        y=alt.Y("precision:Q", title="Precision", scale=alt.Scale(domain=[0, 1])),
+                        tooltip=[
+                            alt.Tooltip("recall:Q", format=".3f"),
+                            alt.Tooltip("precision:Q", format=".3f"),
+                        ],
+                    )
+                )
+                op_df = pd.DataFrame([{
+                    "recall": metrics["recall"],
+                    "precision": metrics["precision"],
+                    "label": f"Threshold {metrics['threshold']:.3f}",
+                }])
+                op_point = (
+                    alt.Chart(op_df)
+                    .mark_point(color="#F59E0B", size=120, filled=True)
+                    .encode(
+                        x="recall:Q",
+                        y="precision:Q",
+                        tooltip=[
+                            alt.Tooltip("label:N"),
+                            alt.Tooltip("recall:Q", format=".3f"),
+                            alt.Tooltip("precision:Q", format=".3f"),
+                        ],
+                    )
+                )
+                st.altair_chart(
+                    (curve + op_point).properties(height=300),
+                    use_container_width=True,
+                )
+            except ImportError:
+                st.line_chart(pr_df.set_index("recall")["precision"])
             st.caption(
                 "Precision vs. Recall on the untouched held-out test split "
-                f"(n={metrics['test_set_size']:,}, threshold={metrics['threshold']:.4f})."
+                f"(n={metrics['test_set_size']:,}, threshold={metrics['threshold']:.4f}, "
+                "amber dot = operating point)."
             )
             st.markdown(
                 "**Training data:** SST-2 sentiment dataset (18,125 training samples, "
